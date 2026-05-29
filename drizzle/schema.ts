@@ -25,4 +25,43 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Resumes table: stores uploaded resume metadata and file references
+ */
+export const resumes = mysqlTable("resumes", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  fileKey: varchar("fileKey", { length: 512 }).notNull(), // S3 storage key
+  fileUrl: text("fileUrl").notNull(), // S3 presigned URL
+  extractedText: text("extractedText"), // Full text extracted from PDF
+  uploadedAt: timestamp("uploadedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Resume = typeof resumes.$inferSelect;
+export type InsertResume = typeof resumes.$inferInsert;
+
+/**
+ * Analysis results table: stores resume optimization analysis results
+ */
+export const analysisResults = mysqlTable("analysisResults", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  resumeId: int("resumeId").notNull().references(() => resumes.id, { onDelete: "cascade" }),
+  jobDescription: text("jobDescription").notNull(),
+  matchScore: int("matchScore").notNull(), // 0-100
+  missingKeywords: text("missingKeywords"), // JSON array of missing keywords
+  technicalSkillsGaps: text("technicalSkillsGaps"), // JSON array
+  softSkillsGaps: text("softSkillsGaps"), // JSON array
+  atsCompatibilityIssues: text("atsCompatibilityIssues"), // JSON array
+  rephraSuggestions: text("rephraSuggestions"), // JSON array of bullet point suggestions
+  overallFeedback: text("overallFeedback"), // General improvement tips
+  analysisData: text("analysisData"), // Full LLM response as JSON for reference
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AnalysisResult = typeof analysisResults.$inferSelect;
+export type InsertAnalysisResult = typeof analysisResults.$inferInsert;

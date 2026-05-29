@@ -1,0 +1,227 @@
+/**
+ * tRPC router for resume-related operations
+ */
+
+import { z } from "zod";
+import { protectedProcedure, router } from "../_core/trpc";
+import {
+  createResume,
+  getUserResumes,
+  getResumeById,
+  createAnalysisResult,
+  getAnalysisById,
+  getUserAnalyses,
+  deleteAnalysis,
+} from "../db";
+import { storagePut } from "../storage";
+import { extractTextFromPDF, isPDFFile, sanitizeText } from "../utils/pdfParser";
+import { analyzeResumeAgainstJobDescription } from "../utils/analysisEngine";
+
+export const resumeRouter = router({
+  /**
+   * Upload a resume PDF file
+   */
+  uploadResume: protectedProcedure
+    .input(
+      z.object({
+        fileName: z.string().min(1),
+        fileBase64: z.string().min(1), // Base64 encoded file content
+        mimeType: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Validate PDF file
+      if (!isPDFFile(input.fileName, input.mimeType)) {
+        throw new Error("Only PDF files are supported");
+      }
+
+      try {
+        // Convert base64 to buffer
+        const fileBuffer = Buffer.from(input.fileBase64, "base64");
+        
+        if (fileBuffer.length > 10 * 1024 * 1024) {
+          throw new Error("File size must be less than 10MB");
+        }
+        
+        // Extract text from PDF
+        const extractedText = await extractTextFromPDF(fileBuffer);
+        const sanitizedText = sanitizeText(extractedText);
+
+        if (sanitizedText.length < 50) {
+          throw new Error("Resume text is too short. Please upload a valid resume.");
+        }
+
+        // Upload file to S3
+        const fileKey = `resumes/${ctx.user.id}/${Date.now()}-${input.fileName}`;
+        const { url } = await storagePut(fileKey, fileBuffer, input.mimeType);
+
+        // Store resume metadata in database
+        const result = await createResume({
+          userId: ctx.user.id,
+          fileName: input.fileName,
+          fileKey,
+          fileUrl: url,
+          extractedText: sanitizedText,
+        });
+
+        return {
+          resumeId: (result as any).insertId || 0,
+          fileName: input.fileName,
+          textPreview: sanitizedText.substring(0, 200) + "...", // Return preview
+        };
+      } catch (error) {
+        console.error("[Resume Upload] Error:", error);
+        throw new Error(
+          error instanceof Error ? error.message : "Failed to upload resume"
+        );
+      }
+    }),
+
+  /**
+   * Get user's uploaded resumes
+   */
+  listResumes: protectedProcedure.query(async ({ ctx }) => {
+    try {
+      const resumes = await getUserResumes(ctx.user.id);
+      return resumes.map((r) => ({
+        id: r.id,
+        fileName: r.fileName,
+        uploadedAt: r.uploadedAt,
+        textPreview: r.extractedText?.substring(0, 150) || "",
+      }));
+    } catch (error) {
+      console.error("[List Resumes] Error:", error);
+      throw new Error("Failed to fetch resumes");
+    }
+  }),
+
+  /**
+   * Analyze a resume against a job description
+   */
+  analyzeResume: protectedProcedure
+    .input(
+      z.object({
+        resumeId: z.number().int().positive(),
+        jobDescription: z.string().min(50).max(5000),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        // Fetch resume
+        const resume = await getResumeById(input.resumeId);
+        if (!resume || resume.userId !== ctx.user.id) {
+          throw new Error("Resume not found or unauthorized");
+        }
+
+        if (!resume.extractedText) {
+          throw new Error("Resume text not available");
+        }
+
+        // Perform AI analysis
+        const analysis = await analyzeResumeAgainstJobDescription(
+          resume.extractedText,
+          input.jobDescription
+        );
+
+        // Store analysis result in database
+        const result = await createAnalysisResult({
+          userId: ctx.user.id,
+          resumeId: input.resumeId,
+          jobDescription: input.jobDescription,
+          matchScore: analysis.matchScore,
+          missingKeywords: JSON.stringify(analysis.missingKeywords),
+          technicalSkillsGaps: JSON.stringify(analysis.technicalSkillsGaps),
+          softSkillsGaps: JSON.stringify(analysis.softSkillsGaps),
+          atsCompatibilityIssues: JSON.stringify(analysis.atsCompatibilityIssues),
+          rephraSuggestions: JSON.stringify(analysis.rephraSuggestions),
+          overallFeedback: analysis.overallFeedback,
+          analysisData: JSON.stringify(analysis),
+        });
+
+        return {
+          analysisId: (result as any).insertId || 0,
+          matchScore: analysis.matchScore,
+          missingKeywords: analysis.missingKeywords,
+          technicalSkillsGaps: analysis.technicalSkillsGaps,
+          softSkillsGaps: analysis.softSkillsGaps,
+          atsCompatibilityIssues: analysis.atsCompatibilityIssues,
+          rephraSuggestions: analysis.rephraSuggestions,
+          overallFeedback: analysis.overallFeedback,
+        };
+      } catch (error) {
+        console.error("[Analyze Resume] Error:", error);
+        throw new Error(
+          error instanceof Error ? error.message : "Failed to analyze resume"
+        );
+      }
+    }),
+
+  /**
+   * Get analysis results by ID
+   */
+  getAnalysis: protectedProcedure
+    .input(z.object({ analysisId: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      try {
+        const analysis = await getAnalysisById(input.analysisId);
+        if (!analysis || analysis.userId !== ctx.user.id) {
+          throw new Error("Analysis not found or unauthorized");
+        }
+
+        return {
+          id: analysis.id,
+          resumeId: analysis.resumeId,
+          jobDescription: analysis.jobDescription,
+          matchScore: analysis.matchScore,
+          missingKeywords: JSON.parse(analysis.missingKeywords || "[]"),
+          technicalSkillsGaps: JSON.parse(analysis.technicalSkillsGaps || "[]"),
+          softSkillsGaps: JSON.parse(analysis.softSkillsGaps || "[]"),
+          atsCompatibilityIssues: JSON.parse(analysis.atsCompatibilityIssues || "[]"),
+          rephraSuggestions: JSON.parse(analysis.rephraSuggestions || "[]"),
+          overallFeedback: analysis.overallFeedback,
+          createdAt: analysis.createdAt,
+        };
+      } catch (error) {
+        console.error("[Get Analysis] Error:", error);
+        throw new Error("Failed to fetch analysis");
+      }
+    }),
+
+  /**
+   * Get user's analysis history
+   */
+  listAnalyses: protectedProcedure
+    .input(z.object({ limit: z.number().int().positive().max(100).default(20) }))
+    .query(async ({ ctx, input }) => {
+      try {
+        const analyses = await getUserAnalyses(ctx.user.id, input.limit);
+        return analyses.map((a) => ({
+          id: a.id,
+          resumeId: a.resumeId,
+          matchScore: a.matchScore,
+          jobDescriptionPreview: a.jobDescription.substring(0, 100) + "...",
+          createdAt: a.createdAt,
+        }));
+      } catch (error) {
+        console.error("[List Analyses] Error:", error);
+        throw new Error("Failed to fetch analysis history");
+      }
+    }),
+
+  /**
+   * Delete an analysis result
+   */
+  deleteAnalysis: protectedProcedure
+    .input(z.object({ analysisId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await deleteAnalysis(input.analysisId, ctx.user.id);
+        return { success: true };
+      } catch (error) {
+        console.error("[Delete Analysis] Error:", error);
+        throw new Error(
+          error instanceof Error ? error.message : "Failed to delete analysis"
+        );
+      }
+    }),
+});

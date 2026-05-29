@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, resumes, InsertResume, analysisResults, InsertAnalysisResult } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,64 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+/**
+ * Resume queries
+ */
+export async function createResume(data: InsertResume) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(resumes).values(data);
+  return result;
+}
+
+export async function getUserResumes(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.select().from(resumes).where(eq(resumes.userId, userId)).orderBy(resumes.createdAt);
+}
+
+export async function getResumeById(resumeId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.select().from(resumes).where(eq(resumes.id, resumeId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+/**
+ * Analysis results queries
+ */
+export async function createAnalysisResult(data: InsertAnalysisResult) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(analysisResults).values(data);
+  return result;
+}
+
+export async function getAnalysisById(analysisId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.select().from(analysisResults).where(eq(analysisResults.id, analysisId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getUserAnalyses(userId: number, limit: number = 50) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db
+    .select()
+    .from(analysisResults)
+    .where(eq(analysisResults.userId, userId))
+    .orderBy(analysisResults.createdAt)
+    .limit(limit);
+}
+
+export async function deleteAnalysis(analysisId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  // Verify ownership before deletion
+  const analysis = await getAnalysisById(analysisId);
+  if (!analysis || analysis.userId !== userId) {
+    throw new Error("Unauthorized");
+  }
+  return db.delete(analysisResults).where(eq(analysisResults.id, analysisId));
+}
