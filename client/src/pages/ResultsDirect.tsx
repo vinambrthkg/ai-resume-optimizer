@@ -10,7 +10,7 @@ interface AnalysisData {
   technicalSkillsGaps: string[];
   softSkillsGaps: string[];
   atsCompatibilityIssues: string[];
-  rephraSuggestions: string[];
+  rephraSuggestions: any[];
   overallFeedback: string;
 }
 
@@ -51,6 +51,41 @@ export default function ResultsDirect() {
     if (score >= 80) return "bg-green-50";
     if (score >= 60) return "bg-yellow-50";
     return "bg-red-50";
+  };
+
+  const renderSuggestion = (suggestion: any) => {
+    // Handle object format: { original, suggested, reason }
+    if (typeof suggestion === "object" && suggestion !== null) {
+      const original = suggestion.original || "";
+      const suggested = suggestion.suggested || "";
+      const reason = suggestion.reason || "";
+
+      return (
+        <div className="space-y-2">
+          {original && (
+            <div>
+              <span className="font-semibold text-red-600">Original:</span>
+              <p className="text-slate-600 mt-1">{original}</p>
+            </div>
+          )}
+          {suggested && (
+            <div>
+              <span className="font-semibold text-green-600">Suggested:</span>
+              <p className="text-slate-600 mt-1">{suggested}</p>
+            </div>
+          )}
+          {reason && (
+            <div>
+              <span className="font-semibold text-blue-600">Reason:</span>
+              <p className="text-slate-600 mt-1">{reason}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Handle string format
+    return <p>{String(suggestion)}</p>;
   };
 
   return (
@@ -177,8 +212,8 @@ export default function ResultsDirect() {
             </h3>
             <ul className="space-y-3">
               {analysisData.rephraSuggestions.map((suggestion, idx) => (
-                <li key={idx} className="text-slate-700 bg-green-50 p-3 rounded-lg border border-green-200">
-                  {suggestion}
+                <li key={idx} className="text-slate-700 bg-green-50 p-4 rounded-lg border border-green-200">
+                  {renderSuggestion(suggestion)}
                 </li>
               ))}
             </ul>
