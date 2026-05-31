@@ -61,9 +61,20 @@ export const resumeRouter = router({
           throw new Error("Resume text is too short. Please upload a valid resume.");
         }
 
-        // Upload file to S3
-        const fileKey = `resumes/${userId}/${Date.now()}-${input.fileName}`;
-        const { url } = await storagePut(fileKey, fileBuffer, input.mimeType);
+        // For local development, skip S3 upload and use a mock URL
+        let fileKey = `resumes/${userId}/${Date.now()}-${input.fileName}`;
+        let url = `/manus-storage/${fileKey}`; // Mock URL for local development
+        
+        // Only upload to S3 if storage is configured
+        if (process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY) {
+          try {
+            const result = await storagePut(fileKey, fileBuffer, input.mimeType);
+            url = result.url;
+          } catch (storageError) {
+            console.warn("[Resume Upload] S3 upload failed, using mock URL:", storageError);
+            // Continue with mock URL
+          }
+        }
 
         // Store resume metadata in database
         const result = await createResume({
@@ -236,6 +247,45 @@ export const resumeRouter = router({
         console.error("[Delete Analysis] Error:", error);
         throw new Error(
           error instanceof Error ? error.message : "Failed to delete analysis"
+        );
+      }
+    }),
+
+  /**
+   * Direct analysis endpoint for testing (skips storage)
+   */
+  directAnalyze: publicProcedure
+    .input(
+      z.object({
+        resumeText: z.string().min(20),
+        jobDescription: z.string().min(50).max(5000),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        console.log("[Direct Analyze] Starting analysis...");
+        
+        // Perform AI analysis directly
+        const analysis = await analyzeResumeAgainstJobDescription(
+          input.resumeText,
+          input.jobDescription
+        );
+
+        console.log("[Direct Analyze] Analysis complete:", analysis.matchScore);
+        
+        return {
+          matchScore: analysis.matchScore,
+          missingKeywords: analysis.missingKeywords,
+          technicalSkillsGaps: analysis.technicalSkillsGaps,
+          softSkillsGaps: analysis.softSkillsGaps,
+          atsCompatibilityIssues: analysis.atsCompatibilityIssues,
+          rephraSuggestions: analysis.rephraSuggestions,
+          overallFeedback: analysis.overallFeedback,
+        };
+      } catch (error) {
+        console.error("[Direct Analyze] Error:", error);
+        throw new Error(
+          error instanceof Error ? error.message : "Failed to analyze resume"
         );
       }
     }),

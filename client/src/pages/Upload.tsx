@@ -20,6 +20,7 @@ export default function Upload() {
 
   const uploadMutation = trpc.resume.uploadResume.useMutation();
   const analyzeMutation = trpc.resume.analyzeResume.useMutation();
+  const directAnalyzeMutation = trpc.resume.directAnalyze.useMutation();
 
   if (authLoading) {
     return (
@@ -92,16 +93,20 @@ export default function Upload() {
     setIsAnalyzing(true);
 
     try {
-      let uploadResult;
-
       if (useTextInput) {
-        // Use text input directly
-        uploadResult = await uploadMutation.mutateAsync({
-          fileName: "resume_text.txt",
-          fileBase64: btoa(resumeText),
-          mimeType: "text/plain",
+        // For text input, use direct analyze endpoint (no storage needed)
+        console.log("[Upload] Using direct analyze for text input");
+        const analysisResult = await directAnalyzeMutation.mutateAsync({
+          resumeText,
+          jobDescription,
         });
+
+        toast.success("Analysis complete!");
+        // Store the analysis data in sessionStorage and navigate to results
+        sessionStorage.setItem("analysisData", JSON.stringify(analysisResult));
+        navigate("/results-direct");
       } else {
+        // For PDF upload, use the full upload flow
         // Convert file to base64
         const arrayBuffer = await resumeFile!.arrayBuffer();
         const uint8Array = new Uint8Array(arrayBuffer);
@@ -112,23 +117,23 @@ export default function Upload() {
         const fileBase64 = btoa(binaryString);
 
         // Upload resume
-        uploadResult = await uploadMutation.mutateAsync({
+        const uploadResult = await uploadMutation.mutateAsync({
           fileName: resumeFile!.name,
           fileBase64,
           mimeType: "application/pdf",
         });
+
+        toast.success("Resume uploaded successfully");
+
+        // Analyze resume
+        const analysisResult = await analyzeMutation.mutateAsync({
+          resumeId: uploadResult.resumeId,
+          jobDescription,
+        });
+
+        toast.success("Analysis complete!");
+        navigate(`/results/${analysisResult.analysisId}`);
       }
-
-      toast.success("Resume uploaded successfully");
-
-      // Analyze resume
-      const analysisResult = await analyzeMutation.mutateAsync({
-        resumeId: uploadResult.resumeId,
-        jobDescription,
-      });
-
-      toast.success("Analysis complete!");
-      navigate(`/results/${analysisResult.analysisId}`);
     } catch (error) {
       console.error("Error:", error);
       toast.error(error instanceof Error ? error.message : "Failed to analyze resume");
@@ -180,77 +185,65 @@ export default function Upload() {
                   className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition-colors"
                 >
                   <UploadCloud className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-                  <p className="text-slate-900 font-medium mb-2">Drag and drop your PDF resume here</p>
-                  <p className="text-sm text-slate-600 mb-4">or</p>
-                  <input
+                  <p className="text-slate-600 mb-2">Drag and drop your PDF resume here</p>
+                  <p className="text-sm text-slate-500 mb-4">or</p>
+                  <Input
                     type="file"
                     accept=".pdf"
                     onChange={handleFileChange}
                     className="hidden"
-                    id="resume-upload"
+                    id="file-input"
                   />
-                  <label htmlFor="resume-upload">
-                    <Button variant="outline" className="cursor-pointer">
-                      Browse Files
+                  <label htmlFor="file-input" className="cursor-pointer">
+                    <Button variant="outline" asChild>
+                      <span>Browse Files</span>
                     </Button>
                   </label>
                 </div>
-
                 {resumeFile && (
-                  <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-center gap-3">
-                    <FileText className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{resumeFile.name}</p>
-                      <p className="text-xs text-slate-600">{(resumeFile.size / 1024).toFixed(2)} KB</p>
-                    </div>
-                    <button
-                      onClick={() => setResumeFile(null)}
-                      className="text-sm text-blue-600 hover:text-blue-700 font-medium"
-                    >
-                      Remove
-                    </button>
+                  <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <p className="text-sm text-green-800">✓ {resumeFile.name}</p>
                   </div>
                 )}
               </>
             ) : (
               <Textarea
-                placeholder="Paste your resume text here..."
                 value={resumeText}
                 onChange={(e) => setResumeText(e.target.value)}
-                className="min-h-64 p-4 border border-slate-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Paste your resume text here..."
+                className="min-h-64 p-4 border border-slate-300 rounded-lg"
               />
             )}
           </Card>
 
           {/* Job Description Input */}
           <Card className="p-8 bg-white border-slate-200 shadow">
-            <h2 className="text-2xl font-semibold text-slate-900 mb-6">Job Description</h2>
-
+            <h2 className="text-2xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
+              <AlertCircle className="w-6 h-6 text-blue-600" />
+              Job Description
+            </h2>
             <Textarea
-              placeholder="Paste the job description here..."
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
-              className="min-h-64 p-4 border border-slate-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="Paste the complete job description for the best analysis results"
+              className="min-h-64 p-4 border border-slate-300 rounded-lg"
             />
-
-            <div className="mt-4 flex items-start gap-2 text-sm text-slate-600">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <p>Paste the complete job description for the best analysis results</p>
-            </div>
+            <p className="text-xs text-slate-500 mt-2">
+              Paste the complete job description for the best analysis results
+            </p>
           </Card>
         </div>
 
         {/* Analyze Button */}
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 text-center">
           <Button
             onClick={handleAnalyze}
-            disabled={(!useTextInput && !resumeFile) || (useTextInput && !resumeText.trim()) || !jobDescription.trim() || isAnalyzing}
-            size="lg"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-12 py-6 text-lg font-semibold"
+            disabled={isAnalyzing}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold flex items-center gap-2 mx-auto"
           >
             {isAnalyzing ? (
               <>
-                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin" />
                 Analyzing...
               </>
             ) : (
@@ -259,28 +252,28 @@ export default function Upload() {
           </Button>
         </div>
 
-        {/* Info Section */}
-        <Card className="mt-12 p-6 bg-blue-50 border-blue-200">
-          <h3 className="font-semibold text-slate-900 mb-3">What We Analyze</h3>
-          <ul className="space-y-2 text-sm text-slate-700">
-            <li className="flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
-              Match score between your resume and job description
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
-              Missing technical and soft skills
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
-              ATS compatibility issues
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-600 rounded-full"></span>
-              Rephrasing suggestions for bullet points
-            </li>
-          </ul>
-        </Card>
+        {/* What We Analyze */}
+        <div className="mt-16 bg-white rounded-lg p-8 shadow">
+          <h3 className="text-2xl font-bold text-slate-900 mb-6">What We Analyze</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h4 className="font-semibold text-slate-900 mb-2">Match score between your resume and job description</h4>
+              <p className="text-slate-600">See how well your resume aligns with the job requirements</p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 mb-2">Missing technical and soft skills</h4>
+              <p className="text-slate-600">Identify gaps in your skill set compared to job requirements</p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 mb-2">ATS compatibility issues</h4>
+              <p className="text-slate-600">Ensure your resume passes automated screening systems</p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 mb-2">Rephrasing suggestions for bullet points</h4>
+              <p className="text-slate-600">Get actionable recommendations to improve your resume</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
