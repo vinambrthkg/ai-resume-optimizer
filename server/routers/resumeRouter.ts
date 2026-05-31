@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { protectedProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   createResume,
   getUserResumes,
@@ -17,11 +17,18 @@ import { storagePut } from "../storage";
 import { extractTextFromPDF, isPDFFile, sanitizeText } from "../utils/pdfParser";
 import { analyzeResumeAgainstJobDescription } from "../utils/analysisEngine";
 
+// For local testing: use publicProcedure if no auth, otherwise use protectedProcedure
+const uploadProcedure = process.env.NODE_ENV === 'development' ? publicProcedure : protectedProcedure;
+const analyzeProcedure = process.env.NODE_ENV === 'development' ? publicProcedure : protectedProcedure;
+const listProcedure = process.env.NODE_ENV === 'development' ? publicProcedure : protectedProcedure;
+const getProcedure = process.env.NODE_ENV === 'development' ? publicProcedure : protectedProcedure;
+const deleteProcedure = process.env.NODE_ENV === 'development' ? publicProcedure : protectedProcedure;
+
 export const resumeRouter = router({
   /**
    * Upload a resume PDF file
    */
-  uploadResume: protectedProcedure
+  uploadResume: uploadProcedure
     .input(
       z.object({
         fileName: z.string().min(1),
@@ -36,6 +43,9 @@ export const resumeRouter = router({
       }
 
       try {
+        // For development mode, use a mock user ID
+        const userId = ctx.user?.id || 1;
+        
         // Convert base64 to buffer
         const fileBuffer = Buffer.from(input.fileBase64, "base64");
         
@@ -52,12 +62,12 @@ export const resumeRouter = router({
         }
 
         // Upload file to S3
-        const fileKey = `resumes/${ctx.user.id}/${Date.now()}-${input.fileName}`;
+        const fileKey = `resumes/${userId}/${Date.now()}-${input.fileName}`;
         const { url } = await storagePut(fileKey, fileBuffer, input.mimeType);
 
         // Store resume metadata in database
         const result = await createResume({
-          userId: ctx.user.id,
+          userId,
           fileName: input.fileName,
           fileKey,
           fileUrl: url,
@@ -80,9 +90,10 @@ export const resumeRouter = router({
   /**
    * Get user's uploaded resumes
    */
-  listResumes: protectedProcedure.query(async ({ ctx }) => {
+  listResumes: listProcedure.query(async ({ ctx }) => {
     try {
-      const resumes = await getUserResumes(ctx.user.id);
+      const userId = ctx.user?.id || 1;
+      const resumes = await getUserResumes(userId);
       return resumes.map((r) => ({
         id: r.id,
         fileName: r.fileName,
@@ -98,7 +109,7 @@ export const resumeRouter = router({
   /**
    * Analyze a resume against a job description
    */
-  analyzeResume: protectedProcedure
+  analyzeResume: analyzeProcedure
     .input(
       z.object({
         resumeId: z.number().int().positive(),
@@ -107,9 +118,10 @@ export const resumeRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       try {
+        const userId = ctx.user?.id || 1;
         // Fetch resume
         const resume = await getResumeById(input.resumeId);
-        if (!resume || resume.userId !== ctx.user.id) {
+        if (!resume || resume.userId !== userId) {
           throw new Error("Resume not found or unauthorized");
         }
 
@@ -125,7 +137,7 @@ export const resumeRouter = router({
 
         // Store analysis result in database
         const result = await createAnalysisResult({
-          userId: ctx.user.id,
+          userId,
           resumeId: input.resumeId,
           jobDescription: input.jobDescription,
           matchScore: analysis.matchScore,
@@ -159,12 +171,13 @@ export const resumeRouter = router({
   /**
    * Get analysis results by ID
    */
-  getAnalysis: protectedProcedure
+  getAnalysis: getProcedure
     .input(z.object({ analysisId: z.number().int().positive() }))
     .query(async ({ ctx, input }) => {
       try {
+        const userId = ctx.user?.id || 1;
         const analysis = await getAnalysisById(input.analysisId);
-        if (!analysis || analysis.userId !== ctx.user.id) {
+        if (!analysis || analysis.userId !== userId) {
           throw new Error("Analysis not found or unauthorized");
         }
 
@@ -190,11 +203,12 @@ export const resumeRouter = router({
   /**
    * Get user's analysis history
    */
-  listAnalyses: protectedProcedure
+  listAnalyses: listProcedure
     .input(z.object({ limit: z.number().int().positive().max(100).default(20) }))
     .query(async ({ ctx, input }) => {
       try {
-        const analyses = await getUserAnalyses(ctx.user.id, input.limit);
+        const userId = ctx.user?.id || 1;
+        const analyses = await getUserAnalyses(userId, input.limit);
         return analyses.map((a) => ({
           id: a.id,
           resumeId: a.resumeId,
@@ -211,11 +225,12 @@ export const resumeRouter = router({
   /**
    * Delete an analysis result
    */
-  deleteAnalysis: protectedProcedure
+  deleteAnalysis: deleteProcedure
     .input(z.object({ analysisId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       try {
-        await deleteAnalysis(input.analysisId, ctx.user.id);
+        const userId = ctx.user?.id || 1;
+        await deleteAnalysis(input.analysisId, userId);
         return { success: true };
       } catch (error) {
         console.error("[Delete Analysis] Error:", error);

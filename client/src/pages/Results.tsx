@@ -15,10 +15,10 @@ export default function Results() {
 
   const { data: analysis, isLoading } = trpc.resume.getAnalysis.useQuery(
     { analysisId: parseInt(analysisId || "0") },
-    { enabled: !!analysisId && !!user }
+    { enabled: !!analysisId }
   );
 
-  if (authLoading || isLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
         <div className="text-center">
