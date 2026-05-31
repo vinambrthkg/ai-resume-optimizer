@@ -81,7 +81,7 @@ export default function Results() {
         </div>
 
         {/* Match Score Card */}
-        <Card className="p-8 bg-white border-slate-200 shadow-lg mb-8">
+        <Card className="p-8 bg-white border-slate-200 shadow mb-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
             <div>
               <h1 className="text-4xl font-bold text-slate-900 mb-2">Your Match Score</h1>
@@ -127,7 +127,7 @@ export default function Results() {
         {/* Analysis Sections */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           {/* Missing Keywords */}
-          <Card className="p-6 bg-white border-slate-200 shadow-lg">
+          <Card className="p-6 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
               <Zap className="w-6 h-6 text-amber-500" />
               Missing Keywords
@@ -146,7 +146,7 @@ export default function Results() {
           </Card>
 
           {/* Technical Skills Gaps */}
-          <Card className="p-6 bg-white border-slate-200 shadow-lg">
+          <Card className="p-6 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
               <AlertCircle className="w-6 h-6 text-red-500" />
               Technical Skills Gaps
@@ -165,7 +165,7 @@ export default function Results() {
           </Card>
 
           {/* Soft Skills Gaps */}
-          <Card className="p-6 bg-white border-slate-200 shadow-lg">
+          <Card className="p-6 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
               <CheckCircle2 className="w-6 h-6 text-blue-500" />
               Soft Skills Gaps
@@ -184,7 +184,7 @@ export default function Results() {
           </Card>
 
           {/* ATS Issues */}
-          <Card className="p-6 bg-white border-slate-200 shadow-lg">
+          <Card className="p-6 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
               <AlertCircle className="w-6 h-6 text-orange-500" />
               ATS Compatibility
@@ -205,7 +205,7 @@ export default function Results() {
 
         {/* Rephrasing Suggestions */}
         {analysis.rephraSuggestions.length > 0 && (
-          <Card className="p-6 bg-white border-slate-200 shadow-lg mb-8">
+          <Card className="p-6 bg-white border-slate-200 shadow mb-8">
             <h2 className="text-2xl font-semibold text-slate-900 mb-6">Rephrasing Suggestions</h2>
             <div className="space-y-6">
               {analysis.rephraSuggestions.map((suggestion: any, idx: number) => (
@@ -224,7 +224,7 @@ export default function Results() {
         )}
 
         {/* Overall Feedback */}
-        <Card className="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200 shadow-lg mb-8">
+        <Card className="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200 shadow mb-8">
           <h2 className="text-2xl font-semibold text-slate-900 mb-4">Overall Feedback</h2>
           <p className="text-slate-700 leading-relaxed text-lg">{analysis.overallFeedback}</p>
         </Card>

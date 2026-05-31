@@ -9,6 +9,9 @@ export default function Home() {
   const { user, loading, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
 
+  // For local testing, allow access without authentication
+  const canAccess = isAuthenticated || true;
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
@@ -27,21 +30,15 @@ export default function Home() {
             <span className="text-xl font-bold text-slate-900">ResumeOptimizer</span>
           </div>
           <div>
-            {isAuthenticated ? (
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-slate-600">{user?.name || "User"}</span>
-                <Button
-                  onClick={() => navigate("/upload")}
-                  className="bg-blue-600 hover:bg-blue-700"
-                >
-                  Get Started
-                </Button>
-              </div>
-            ) : (
-              <a href={getLoginUrl()}>
-                <Button className="bg-blue-600 hover:bg-blue-700">Sign In</Button>
-              </a>
-            )}
+            <div className="flex items-center gap-4">
+              {user && <span className="text-sm text-slate-600">{user?.name || "User"}</span>}
+              <Button
+                onClick={() => navigate("/upload")}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                Get Started
+              </Button>
+            </div>
           </div>
         </div>
       </nav>
@@ -57,21 +54,13 @@ export default function Home() {
               Stand out to recruiters and ATS systems. Get AI-powered insights to improve your resume and land more interviews.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              {isAuthenticated ? (
-                <Button
-                  size="lg"
-                  onClick={() => navigate("/upload")}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                >
-                  Analyze Your Resume <ArrowRight className="ml-2 w-4 h-4" />
-                </Button>
-              ) : (
-                <a href={getLoginUrl()}>
-                  <Button size="lg" className="bg-blue-600 hover:bg-blue-700 text-white">
-                    Get Started Free <ArrowRight className="ml-2 w-4 h-4" />
-                  </Button>
-                </a>
-              )}
+              <Button
+                size="lg"
+                onClick={() => navigate("/upload")}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Analyze Your Resume <ArrowRight className="ml-2 w-4 h-4" />
+              </Button>
               <Button size="lg" variant="outline" className="border-slate-300">
                 Learn More
               </Button>
@@ -80,7 +69,7 @@ export default function Home() {
 
           {/* Feature Cards Preview */}
           <div className="space-y-4">
-            <Card className="p-6 bg-white border-slate-200 shadow-lg hover:shadow-xl transition-shadow">
+            <Card className="p-6 bg-white border-slate-200 shadow hover:shadow transition-shadow">
               <div className="flex items-start gap-4">
                 <BarChart3 className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
                 <div>
@@ -90,7 +79,7 @@ export default function Home() {
               </div>
             </Card>
 
-            <Card className="p-6 bg-white border-slate-200 shadow-lg hover:shadow-xl transition-shadow">
+            <Card className="p-6 bg-white border-slate-200 shadow hover:shadow transition-shadow">
               <div className="flex items-start gap-4">
                 <Zap className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
                 <div>
@@ -100,7 +89,7 @@ export default function Home() {
               </div>
             </Card>
 
-            <Card className="p-6 bg-white border-slate-200 shadow-lg hover:shadow-xl transition-shadow">
+            <Card className="p-6 bg-white border-slate-200 shadow hover:shadow transition-shadow">
               <div className="flex items-start gap-4">
                 <CheckCircle2 className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
                 <div>
@@ -157,21 +146,13 @@ export default function Home() {
         <p className="text-xl text-slate-600 mb-8 max-w-2xl mx-auto">
           Join thousands of job seekers who have improved their resume with AI-powered insights.
         </p>
-        {isAuthenticated ? (
-          <Button
-            size="lg"
-            onClick={() => navigate("/upload")}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            Start Analyzing <ArrowRight className="ml-2 w-4 h-4" />
-          </Button>
-        ) : (
-          <a href={getLoginUrl()}>
-            <Button size="lg" className="bg-blue-600 hover:bg-blue-700 text-white">
-              Get Started Free <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </a>
-        )}
+        <Button
+          size="lg"
+          onClick={() => navigate("/upload")}
+          className="bg-blue-600 hover:bg-blue-700 text-white"
+        >
+          Start Analyzing <ArrowRight className="ml-2 w-4 h-4" />
+        </Button>
       </section>
 
       {/* Footer */}

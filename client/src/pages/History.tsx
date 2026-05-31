@@ -78,7 +78,7 @@ export default function History() {
             {analyses.map((analysis) => (
               <Card
                 key={analysis.id}
-                className="p-6 bg-white border-slate-200 shadow-lg hover:shadow-xl transition-shadow"
+                className="p-6 bg-white border-slate-200 shadow hover:shadow-xl transition-shadow"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
@@ -135,7 +135,7 @@ export default function History() {
             ))}
           </div>
         ) : (
-          <Card className="p-12 bg-white border-slate-200 shadow-lg text-center">
+          <Card className="p-12 bg-white border-slate-200 shadow text-center">
             <div className="mb-4">
               <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Calendar className="w-8 h-8 text-slate-400" />

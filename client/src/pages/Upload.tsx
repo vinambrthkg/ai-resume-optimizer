@@ -27,10 +27,11 @@ export default function Upload() {
     );
   }
 
-  if (!user) {
-    navigate("/");
-    return null;
-  }
+  // For local testing, allow access without authentication
+  // if (!user) {
+  //   navigate("/");
+  //   return null;
+  // }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -129,7 +130,7 @@ export default function Upload() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Resume Upload */}
-          <Card className="p-8 bg-white border-slate-200 shadow-lg">
+          <Card className="p-8 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
               <FileText className="w-6 h-6 text-blue-600" />
               Upload Resume
@@ -175,7 +176,7 @@ export default function Upload() {
           </Card>
 
           {/* Job Description Input */}
-          <Card className="p-8 bg-white border-slate-200 shadow-lg">
+          <Card className="p-8 bg-white border-slate-200 shadow">
             <h2 className="text-2xl font-semibold text-slate-900 mb-6">Job Description</h2>
 
             <Textarea
