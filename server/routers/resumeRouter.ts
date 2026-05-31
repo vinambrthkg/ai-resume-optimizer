@@ -57,7 +57,7 @@ export const resumeRouter = router({
         const extractedText = await extractTextFromPDF(fileBuffer);
         const sanitizedText = sanitizeText(extractedText);
 
-        if (sanitizedText.length < 50) {
+        if (sanitizedText.length < 20) {
           throw new Error("Resume text is too short. Please upload a valid resume.");
         }
 

@@ -3,29 +3,56 @@
  */
 
 /**
- * Extract text from a PDF file buffer
- * Uses pdf-parse library for reliable text extraction
+ * Extract text from a PDF file buffer or text file
  */
 export async function extractTextFromPDF(fileBuffer: Buffer): Promise<string> {
   try {
-    // Dynamically import pdf-parse
-    const pdfParse = require("pdf-parse");
-    const data = await pdfParse(fileBuffer);
-    return (data.text || "").trim();
-  } catch (error) {
-    console.error("[PDF Parser] Error extracting text:", error);
-    // Fallback: attempt basic text extraction from PDF structure
-    try {
-      const text = fileBuffer.toString("latin1");
-      // Extract text between BT and ET operators (basic PDF text extraction)
-      const matches = text.match(/BT[\s\S]*?ET/g) || [];
-      const extractedText = matches
+    // First, try to extract as plain text (for .txt files)
+    const textContent = fileBuffer.toString("utf-8").trim();
+    if (textContent.length > 20) {
+      console.log(`[PDF Parser] Successfully extracted ${textContent.length} characters as plain text`);
+      return textContent;
+    }
+  } catch (e) {
+    // Not a text file, continue to PDF parsing
+  }
+
+  try {
+    // Try Latin-1 encoding for PDF files
+    const latinContent = fileBuffer.toString("latin1");
+
+    // Extract text between parentheses (common PDF text format)
+    const parenMatches = latinContent.match(/\(([^)]{2,})\)/g) || [];
+    let extractedText = parenMatches
+      .map((m) => {
+        try {
+          let text = m.slice(1, -1);
+          // Decode escape sequences
+          text = text.replace(/\\n/g, " ");
+          text = text.replace(/\\\(/g, "(");
+          text = text.replace(/\\\)/g, ")");
+          text = text.replace(/\\\\/g, "\\");
+          return text;
+        } catch {
+          return "";
+        }
+      })
+      .filter((t) => t.length > 2 && t.length < 500)
+      .join(" ");
+
+    // If that didn't work, try extracting text between BT and ET operators
+    if (extractedText.length < 50) {
+      const matches = latinContent.match(/BT[\s\S]*?ET/g) || [];
+      extractedText = matches
         .map((match) => {
-          // Remove PDF operators and extract readable text
           return match
-            .replace(/\([^)]*\)/g, (m) => {
+            .replace(/\(([^)]*)\)/g, (m) => {
               try {
-                return m.slice(1, -1); // Remove parentheses
+                let text = m.slice(1, -1);
+                text = text.replace(/\\n/g, " ");
+                text = text.replace(/\\\(/g, "(");
+                text = text.replace(/\\\)/g, ")");
+                return text;
               } catch {
                 return "";
               }
@@ -35,22 +62,35 @@ export async function extractTextFromPDF(fileBuffer: Buffer): Promise<string> {
             .replace(/[^\x20-\x7E\n]/g, "");
         })
         .join(" ");
-      
-      return extractedText.trim() || "Unable to extract text from PDF";
-    } catch (fallbackError) {
-      console.error("[PDF Parser] Fallback extraction failed:", fallbackError);
-      throw new Error("Failed to extract text from PDF");
     }
+
+    // Clean up the text
+    extractedText = extractedText
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (extractedText.length > 0) {
+      console.log(`[PDF Parser] Successfully extracted ${extractedText.length} characters from PDF`);
+      return extractedText;
+    }
+
+    console.warn("[PDF Parser] Could not extract any text from file");
+    return "";
+  } catch (error) {
+    console.error("[PDF Parser] Error extracting text:", error);
+    return "";
   }
 }
 
 /**
- * Validate if a file is a valid PDF
+ * Validate if a file is a valid PDF or text file
  */
 export function isPDFFile(fileName: string, mimeType: string): boolean {
   return (
     fileName.toLowerCase().endsWith(".pdf") ||
-    mimeType === "application/pdf"
+    fileName.toLowerCase().endsWith(".txt") ||
+    mimeType === "application/pdf" ||
+    mimeType === "text/plain"
   );
 }
 
